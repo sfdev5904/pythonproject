@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataFlow Report — {{ generated_at }}</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            line-height: 1.6;
+            padding: 2rem;
+        }
+        .container { max-width: 1100px; margin: 0 auto; }
+        header {
+            text-align: center;
+            padding: 2rem 0;
+            border-bottom: 2px solid #45475a;
+            margin-bottom: 2rem;
+        }
+        header h1 {
+            font-size: 2rem;
+            color: #89b4fa;
+            letter-spacing: -0.5px;
+        }
+        header p { color: #a6adc8; margin-top: 0.5rem; }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        .stat-card {
+            background: #313244;
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            border: 1px solid #45475a;
+        }
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #89b4fa;
+        }
+        .stat-card .label {
+            color: #a6adc8;
+            font-size: 0.9rem;
+            margin-top: 0.3rem;
+        }
+        section {
+            background: #313244;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #45475a;
+        }
+        section h2 {
+            color: #89b4fa;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0.5rem;
+        }
+        th {
+            background: #45475a;
+            color: #cdd6f4;
+            padding: 0.75rem 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid #45475a;
+        }
+        tr:hover td { background: #45475a40; }
+        .chart-container {
+            text-align: center;
+            margin: 1rem 0;
+        }
+        .chart-container img {
+            max-width: 100%;
+            border-radius: 8px;
+        }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 1.5rem;
+        }
+        footer {
+            text-align: center;
+            padding: 2rem 0;
+            color: #6c7086;
+            font-size: 0.85rem;
+            border-top: 1px solid #45475a;
+            margin-top: 2rem;
+        }
+        a { color: #89b4fa; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        .badge-success { background: #a6e3a140; color: #a6e3a1; }
+        .badge-warning { background: #f9e2af40; color: #f9e2af; }
+        .badge-error { background: #f38ba840; color: #f38ba8; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>DataFlow Pipeline Report</h1>
+            <p>Generated on {{ generated_at }} | {{ total_records }} records from {{ source_count }} sources</p>
+        </header>
+
+        <div class="summary-grid">
+            <div class="stat-card">
+                <div class="value">{{ total_records }}</div>
+                <div class="label">Total Records</div>
+            </div>
+            <div class="stat-card">
+                <div class="value">{{ source_count }}</div>
+                <div class="label">Data Sources</div>
+            </div>
+            <div class="stat-card">
+                <div class="value">{{ duration }}</div>
+                <div class="label">Duration (sec)</div>
+            </div>
+            <div class="stat-card">
+                <div class="value">{{ success_rate }}%</div>
+                <div class="label">Success Rate</div>
+            </div>
+        </div>
+
+        <section>
+            <h2>Source Summary</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Source</th>
+                        <th>Records</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for source in sources %}
+                    <tr>
+                        <td>{{ source.name }}</td>
+                        <td>{{ source.record_count }}</td>
+                        <td>
+                            {% if source.error %}
+                                <span class="badge badge-error">Error: {{ source.error }}</span>
+                            {% else %}
+                                <span class="badge badge-success">Success</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        {% if charts %}
+        <section>
+            <h2>Visualizations</h2>
+            <div class="charts-grid">
+                {% for chart in charts %}
+                <div class="chart-container">
+                    <img src="{{ chart }}" alt="Chart">
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
+        {% for source_name, records in data_by_source.items() %}
+        <section>
+            <h2>{{ source_name | title }} ({{ records | length }} records)</h2>
+            {% if records %}
+            <table>
+                <thead>
+                    <tr>
+                        {% for key in records[0].keys() if not key.startswith('_') %}
+                        <th>{{ key | title }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records[:20] %}
+                    <tr>
+                        {% for key, value in record.items() if not key.startswith('_') %}
+                        <td>
+                            {% if value is string and value.startswith('http') %}
+                                <a href="{{ value }}" target="_blank">{{ value[:60] }}...</a>
+                            {% else %}
+                                {{ value }}
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% if records | length > 20 %}
+            <p style="color: #6c7086; margin-top: 0.5rem;">Showing 20 of {{ records | length }} records</p>
+            {% endif %}
+            {% endif %}
+        </section>
+        {% endfor %}
+
+        <footer>
+            <p>Generated by <strong>DataFlow Automator v1.0.0</strong></p>
+            <p>github.com/sfdev5904/pythonproject</p>
+        </footer>
+    </div>
+</body>
+</html>
